@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Otwarta Akademia Lokalnego AI – Dobór modeli i narzędzia offline</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-text: #1d4ed8;
+      --ok: #0d9488;
+      --ok-soft: #f0fdfa;
+      --warn: #d97706;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #1f2937;
+      --accent: #3b82f6;
+      --accent-soft: #172554;
+      --accent-text: #93c5fd;
+      --ok: #14b8a6;
+      --ok-soft: #042f2e;
+      --warn: #f59e0b;
+      --code-bg: #020617;
+      --code-text: #e2e8f0;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    code, pre, .mono {
+      font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    }
+    /* Sticky Nav */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+    .nav-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .nav-links a:hover { color: var(--accent); }
+    .theme-btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .theme-btn:hover { border-color: var(--accent); }
+
+    /* Main container */
+    main {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 28px 18px 56px;
+    }
+    .hero {
+      margin-bottom: 26px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 3vw, 2.15rem);
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 720px;
+      font-size: 0.98rem;
+    }
+    .tags {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .tag {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* Sections & Cards */
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow);
+    }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: -0.01em;
+    }
+    .sec-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin: 4px 0 0;
+    }
+
+    /* Controls */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    label {
+      display: block;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.93rem;
+      font-weight: 500;
+    }
+    select:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+
+    /* Output panel */
+    .rec-panel {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      padding: 18px;
+    }
+    .rec-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .rec-tier {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      margin-bottom: 4px;
+    }
+    .rec-panel h3 {
+      margin: 0;
+      font-size: 1.12rem;
+    }
+    .rec-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .stat-lbl { font-size: 0.76rem; color: var(--muted); }
+    .stat-val { font-size: 0.96rem; font-weight: 700; margin-top: 2px; }
+
+    /* Memory bar */
+    .mem-wrap { margin: 12px 0 14px; }
+    .mem-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .mem-track {
+      height: 10px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .mem-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--ok), var(--accent));
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Command bar */
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .copy-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .copy-btn:hover { opacity: 0.92; }
+    .copy-btn.copied { background: var(--ok); }
+
+    /* Model comparison table */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th {
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 2px solid var(--border);
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    td {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .fit-badge {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .fit-ok { background: var(--ok-soft); color: var(--ok); }
+    .fit-no { background: var(--surface-alt); color: var(--muted); }
+    .filter-chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      color: var(--text);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    /* Prompt library tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: var(--surface-alt);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .prompt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .prompt-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .prompt-card h4 {
+      margin: 0;
+      font-size: 0.95rem;
+    }
+    .prompt-pre {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    /* Steps */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .step {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 14px;
+      font-size: 0.88rem;
+    }
+    .step-num {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      padding: 2px 7px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+    .step-title { display: block; font-weight: 700; margin-bottom: 4px; }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+      padding-top: 8px;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a class="brand" href="#"><span class="brand-dot"></span> Otwarta Akademia Lokalnego AI</a>
+      <div class="nav-links">
+        <a href="#kalkulator">Kalkulator</a>
+        <a href="#modele">Tabela modeli</a>
+        <a href="#prompty">Prompty offline</a>
+        <a href="#start">Instrukcja</a>
+        <button id="themeToggle" class="theme-btn" type="button">Tryb ciemny</button>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <div class="hero">
+      <h1>Lokalne AI bez chmury i abonamentów</h1>
+      <p>Otwarty zestaw startowy dla studentów i małych organizacji (NGO): dobierz darmowy model językowy (w tym polski <strong>Bielik</strong>) do swojego komputera, skopiuj gotowe prompty i pracuj na własnych notatkach oraz PDF-ach w 100% offline.</p>
+      <div class="tags">
+        <span class="tag">Zero kodu (LM Studio / Ollama)</span>
+        <span class="tag">100% offline (RODO)</span>
+        <span class="tag">Otwarte modele GGUF</span>
+        <span class="tag mono">CLI: check_hardware.py</span>
+      </div>
+    </div>
+
+    <!-- 1. KALKULATOR -->
+    <section id="kalkulator">
+      <div class="sec-head">
+        <div>
+          <h2>1. Dobierz model AI do swojego komputera</h2>
+          <p class="sec-sub">Wybierz pamięć RAM, kartę graficzną i główne zastosowanie — narzędzie dopasuje model i komendę uruchomienia.</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div>
+          <label for="ram">Pamięć RAM</label>
+          <select id="ram">
+            <option value="8">8 GB RAM</option>
+            <option value="16" selected>16 GB RAM</option>
+            <option value="24">24 GB RAM</option>
+            <option value="32">32 GB RAM lub więcej</option>
+          </select>
+        </div>
+        <div>
+          <label for="vram">Dedykowana karta graficzna (VRAM)</label>
+          <select id="vram">
+            <option value="0" selected>Brak / zintegrowana (tryb CPU)</option>
+            <option value="4">4 GB VRAM (np. RTX 2050 / 3050)</option>
+            <option value="8">8 GB VRAM (np. RTX 4060 / 3070)</option>
+            <option value="12">12 GB VRAM (np. RTX 3060 / 4070)</option>
+            <option value="16">16+ GB VRAM (np. RTX 4080 / 5070 Ti)</option>
+          </select>
+        </div>
+        <div>
+          <label for="goal">Główne zastosowanie</label>
+          <select id="goal">
+            <option value="pl" selected>Język polski, notatki i pisma</option>
+            <option value="rag">Praca z własnymi plikami PDF (RAG)</option>
+            <option value="code">Programowanie i zadania ścisłe</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="recPanel" class="rec-panel"></div>
+    </section>
+
+    <!-- 2. TABELA MODELI -->
+    <section id="modele">
+      <div class="sec-head">
+        <div>
+          <h2>2. Porównanie otwartych modeli (GGUF)</h2>
+          <p class="sec-sub">Status dopasowania aktualizuje się automatycznie na podstawie sprzętu wybranego wyżej.</p>
+        </div>
+        <label class="filter-chk">
+          <input type="checkbox" id="onlyCompatible" />
+          Pokaż tylko modele pasujące do mojego sprzętu
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Rozmiar (Q4_K_M)</th>
+              <th>Min. sprzęt</th>
+              <th>Język polski</th>
+              <th>Najlepszy do</th>
+              <th>Twój sprzęt</th>
+            </tr>
+          </thead>
+          <tbody id="modelTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. BIBLIOTEKA PROMPTÓW -->
+    <section id="prompty">
+      <div class="sec-head">
+        <div>
+          <h2>3. Gotowe prompty pod mniejsze modele lokalne</h2>
+          <p class="sec-sub">Krótkie, konkretne szablony działające dobrze nawet na modelach 3B–11B. Kliknij, aby skopiować.</p>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="studenci" type="button">Dla studentów</button>
+        <button class="tab-btn" data-tab="ngo" type="button">Dla NGO i kół naukowych</button>
+        <button class="tab-btn" data-tab="rag" type="button">Lokalny RAG (PDF)</button>
+      </div>
+      <div id="promptGrid" class="prompt-grid"></div>
+    </section>
+
+    <!-- 4. INSTRUKCJA -->
+    <section id="start">
+      <div class="sec-head">
+        <div>
+          <h2>4. Jak uruchomić to w 5 minut (bez kodu)</h2>
+          <p class="sec-sub">Możesz też uruchomić skrypt <code class="mono">python check_hardware.py</code> z tego repozytorium, aby automatycznie wykryć RAM i GPU.</p>
+        </div>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <span class="step-num">Krok 1</span>
+          <span class="step-title">Zainstaluj aplikację</span>
+          Pobierz darmowe <strong>LM Studio</strong> lub <strong>Jan</strong> (zwykły instalator, zero terminala).
+        </div>
+        <div class="step">
+          <span class="step-num">Krok 2</span>
+          <span class="step-title">Pobierz dobrany model</span>
+          Wklej nazwę modelu z kalkulatora powyżej i wybierz plik z dopiskiem <code class="mono">Q4_K_M</code>.
+        </div>
+        <div class="step">
+          <span class="step-num">Krok 3</span>
+          <span class="step-title">Test prywatności (Wi-Fi OFF)</span>
+          Wyłącz internet i wyślij pierwszą wiadomość — sprawdzisz na własne oczy, że nic nie wychodzi w sieć.
+        </div>
+        <div class="step">
+          <span class="step-num">Krok 4</span>
+          <span class="step-title">Wklej szablon promptu</span>
+          Skopiuj gotowy prompt z sekcji 3 i weryfikuj ważne daty oraz cytaty ze źródłem.
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Projekt open-source na licencji MIT • Autor: <strong>Dominik Drypczewski</strong> (Sztuczna Inteligencja, Politechnika Poznańska)
+    </footer>
+  </main>
+
+  <script>
+    const MODELS = [
+      {
+        name: 'Qwen2.5-3B-Instruct',
+        lmQuery: 'Qwen2.5-3B-Instruct GGUF Q4_K_M',
+        ollama: 'ollama run qwen2.5:3b',
+        sizeGb: 2.0,
+        minRam: 8,
+        minVram: 0,
+        pl: 'Dobra',
+        bestFor: 'Krótkie streszczenia, fiszki, starsze laptopy 8 GB RAM',
+        tags: ['pl', 'code', 'rag']
+      },
+      {
+        name: 'Llama-3.2-3B-Instruct',
+        lmQuery: 'Llama-3.2-3B-Instruct GGUF Q4_K_M',
+        ollama: 'ollama run llama3.2:3b',
+        sizeGb: 2.0,
+        minRam: 8,
+        minVram: 0,
+        pl: 'Podstawowa',
+        bestFor: 'Szybkie pytania i notatki po angielsku / polsku',
+        tags: ['rag']
+      },
+      {
+        name: 'Bielik-4.5B-v3.0-Instruct',
+        lmQuery: 'Bielik-4.5B-v3.0-Instruct GGUF Q4_K_M',
+        ollama: 'ollama run SpeakLeash/bielik-4.5b-v3.0-instruct:Q4_K_M',
+        sizeGb: 2.9,
+        minRam: 12,
+        minVram: 0,
+        pl: 'Bardzo dobra',
+        bestFor: 'Polskie pisma, notatki z wykładów, naturalna polszczyzna na laptopie',
+        tags: ['pl', 'rag']
+      },
+      {
+        name: 'Qwen2.5-7B-Instruct',
+        lmQuery: 'Qwen2.5-7B-Instruct GGUF Q4_K_M',
+        ollama: 'ollama run qwen2.5:7b',
+        sizeGb: 4.7,
+        minRam: 16,
+        minVram: 0,
+        pl: 'Bardzo dobra',
+        bestFor: 'Kodowanie (Python/SQL), analiza tekstu i nauka na 16 GB RAM',
+        tags: ['code', 'pl', 'rag']
+      },
+      {
+        name: 'Bielik-11B-v2.3-Instruct',
+        lmQuery: 'Bielik-11B-v2.3-Instruct GGUF Q4_K_M',
+        ollama: 'ollama run SpeakLeash/bielik-11b-v2.3-instruct:Q4_K_M',
+        sizeGb: 6.7,
+        minRam: 16,
+        minVram: 8,
+        pl: 'Świetna',
+        bestFor: 'Zaawansowana praca po polsku, lokalny RAG na PDF-ach i dokumentach NGO',
+        tags: ['pl', 'rag']
+      },
+      {
+        name: 'Qwen2.5-14B-Instruct',
+        lmQuery: 'Qwen2.5-14B-Instruct GGUF Q4_K_M',
+        ollama: 'ollama run qwen2.5:14b',
+        sizeGb: 9.0,
+        minRam: 24,
+        minVram: 12,
+        pl: 'Świetna',
+        bestFor: 'Złożony kod, długie skrypty akademickie, benchmarki i porównania',
+        tags: ['code', 'rag', 'pl']
+      }
+    ];
+
+    const PROMPTS = {
+      studenci: [
+        {
+          title: 'Streszczenie notatek z wykładu',
+          text: `Na podstawie poniższych notatek wypisz:\n1. 5 najważniejszych wniosków w krótkich punktach,\n2. listę pojęć i definicji,\n3. 3 pytania kontrolne przed kolokwium.\n\nKorzystaj wyłącznie z przesłanego tekstu. Jeśli czegoś nie ma, napisz „brak w materiale”.\n\n[WKLEJ NOTATKI]`
+        },
+        {
+          title: 'Fiszki do nauki (Anki / Quizlet)',
+          text: `Zamień poniższy fragment skryptu na 8 par Pytanie -> Odpowiedź.\nKażda odpowiedź ma mieć maksymalnie 2 zdania prostym językiem.\n\n[WKLEJ FRAGMENT]`
+        },
+        {
+          title: 'Wytłumaczenie trudnego pojęcia',
+          text: `Wytłumacz pojęcie: [POJĘCIE] z przedmiotu [PRZEDMIOT].\n1. Najpierw krótki przykład z życia.\n2. Potem definicja akademicka.\n3. Na koniec 2 najczęstsze błędy na kolokwiach.`
+        }
+      ],
+      ngo: [
+        {
+          title: 'Podsumowanie spotkania zespołu',
+          text: `Na podstawie poniższych notatek ze spotkania wypisz:\n1. krótkie podsumowanie ustaleń (maks. 5 punktów),\n2. tabelę: Zadanie | Osoba | Termin.\n\nJeśli brakuje terminu lub osoby, wpisz „do ustalenia”.\n\n[WKLEJ NOTATKI]`
+        },
+        {
+          title: 'Ogłoszenie wydarzenia lokalnego',
+          text: `Napisz krótki post zapraszający na bezpłatne wydarzenie:\n- Nazwa: [NAZWA]\n- Kiedy i gdzie: [DATA, MIEJSCE]\n- Dla kogo: [GRUPA]\n- Główna korzyść: [KORZYŚĆ]\n\nNaturalny ton, bez patosu, maks. 120 słów.`
+        },
+        {
+          title: 'Uproszczenie regulaminu / pisma',
+          text: `Przepisz poniższy fragment regulaminu na prosty, zrozumiały język polski (bez urzędowego żargonu).\nZachowaj wszystkie ważne terminy i warunki w punktach.\n\n[WKLEJ TEKST]`
+        }
+      ],
+      rag: [
+        {
+          title: 'Pytanie z cytatem ze źródła (PDF)',
+          text: `Na podstawie załączonego dokumentu odpowiedz na pytanie: [WPISZ PYTANIE].\nZacytuj dokładny fragment lub wskaż sekcję, z której pochodzi odpowiedź. Nie dopowiadaj faktów spoza pliku.`
+        },
+        {
+          title: 'Wyciągnięcie terminów i wymagań',
+          text: `Przejrzyj załączony regulamin / dokument i wypisz w tabeli:\n- wszystkie kluczowe terminy (daty),\n- wymagane załączniki lub warunki formalne,\n- ewentualne wykluczenia.\nOpieraj się wyłącznie na załączonym pliku.`
+        }
+      ]
+    };
+
+    const ramEl = document.getElementById('ram');
+    const vramEl = document.getElementById('vram');
+    const goalEl = document.getElementById('goal');
+    const recPanel = document.getElementById('recPanel');
+    const tableBody = document.getElementById('modelTableBody');
+    const onlyCompEl = document.getElementById('onlyCompatible');
+    const promptGrid = document.getElementById('promptGrid');
+    const themeBtn = document.getElementById('themeToggle');
+
+    function isCompatible(model, ram, vram) {
+      if (model.minVram > 0) {
+        return vram >= model.minVram || ram >= model.minRam + 8;
+      }
+      return ram >= model.minRam;
+    }
+
+    function pickBest(ram, vram, goal) {
+      const compatible = MODELS.filter(m => isCompatible(m, ram, vram));
+      const matchingGoal = compatible.filter(m => m.tags.includes(goal));
+      const pool = matchingGoal.length ? matchingGoal : compatible;
+      // Prefer largest compatible model for the selected goal
+      return pool[pool.length - 1] || MODELS[0];
+    }
+
+    function copyText(text, btn) {
+      navigator.clipboard.writeText(text).then(() => {
+        const prev = btn.textContent;
+        btn.textContent = 'Skopiowano!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = prev;
+          btn.classList.remove('copied');
+        }, 1400);
+      });
+    }
+
+    function renderAll() {
+      const ram = Number(ramEl.value);
+      const vram = Number(vramEl.value);
+      const goal = goalEl.value;
+      const best = pickBest(ram, vram, goal);
+
+      const totalPool = vram >= 8 ? vram : ram;
+      const poolLabel = vram >= 8 ? `${vram} GB VRAM` : `${ram} GB RAM`;
+      const estUsage = +(best.sizeGb + 1.2).toFixed(1);
+      const pct = Math.min(95, Math.round((estUsage / totalPool) * 100));
+
+      const tierLabel = vram >= 12
+        ? 'Stacja z mocnym GPU'
+        : vram >= 8
+          ? 'Komputer z dedykowanym GPU (8 GB VRAM)'
+          : vram === 4
+            ? 'Laptop z podstawowym GPU (4 GB VRAM + RAM)'
+            : ram >= 16
+              ? 'Standardowy laptop (tryb CPU)'
+              : 'Lekki laptop 8 GB RAM (tryb CPU)';
+
+      const tip = vram >= 8
+        ? 'W LM Studio włącz GPU Offload i ustaw kontekst na 4096–8192 tokenów.'
+        : vram === 4
+          ? 'Przy 4 GB VRAM w LM Studio włącz częściowy GPU Offload (ok. 15–20 warstw) – przyspieszy odpowiedzi na Bieliku 4.5B.'
+          : 'Zamknij ciężkie karty przeglądarki przed załadowaniem modelu, aby zwolnić pamięć RAM.';
+
+      recPanel.innerHTML = `
+        <div class="rec-top">
+          <div>
+            <span class="rec-tier">${tierLabel}</span>
+            <h3>Rekomendowany model: ${best.name}</h3>
+          </div>
+        </div>
+        <div class="rec-meta">
+          <div class="stat-box">
+            <div class="stat-lbl">Rozmiar pliku (GGUF Q4_K_M)</div>
+            <div class="stat-val">ok. ${best.sizeGb} GB</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Jakość języka polskiego</div>
+            <div class="stat-val">${best.pl}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Wyszukaj w LM Studio</div>
+            <div class="stat-val mono" style="font-size:0.8rem;">${best.lmQuery}</div>
+          </div>
+        </div>
+        <div class="mem-wrap">
+          <div class="mem-head">
+            <span>Szacowane zajęcie pamięci (~${estUsage} GB z ${poolLabel})</span>
+            <strong>${pct}%</strong>
+          </div>
+          <div class="mem-track"><div class="mem-fill" style="width:${pct}%"></div></div>
+        </div>
+        <p style="margin:0 0 8px; font-size:0.9rem;"><strong>Zastosowanie:</strong> ${best.bestFor}</p>
+        <p style="margin:0; font-size:0.86rem; color:var(--muted);"><strong>Wskazówka:</strong> ${tip}</p>
+        <div class="cmd-row">
+          <code class="mono">${best.ollama}</code>
+          <button class="copy-btn" type="button" id="copyOllamaBtn">Kopiuj komendę Ollama</button>
+        </div>
+      `;
+
+      document.getElementById('copyOllamaBtn').addEventListener('click', (e) => {
+        copyText(best.ollama, e.currentTarget);
+      });
+
+      // Render table
+      const onlyComp = onlyCompEl.checked;
+      const rows = MODELS.filter(m => !onlyComp || isCompatible(m, ram, vram)).map(m => {
+        const ok = isCompatible(m, ram, vram);
+        const minSpec = m.minVram > 0 ? `${m.minVram} GB VRAM` : `${m.minRam} GB RAM`;
+        return `
+          <tr>
+            <td><strong>${m.name}</strong></td>
+            <td class="mono">${m.sizeGb} GB</td>
+            <td>${minSpec}</td>
+            <td>${m.pl}</td>
+            <td>${m.bestFor}</td>
+            <td><span class="fit-badge ${ok ? 'fit-ok' : 'fit-no'}">${ok ? 'Pójdzie płynnie' : 'Za mało pamięci'}</span></td>
+          </tr>
+        `;
+      }).join('');
+      tableBody.innerHTML = rows;
+    }
+
+    function renderPrompts(tabKey) {
+      promptGrid.innerHTML = PROMPTS[tabKey].map((p, idx) => `
+        <div class="prompt-card">
+          <h4>${p.title}</h4>
+          <pre class="prompt-pre">${p.text}</pre>
+          <div>
+            <button class="copy-btn" type="button" data-prompt-idx="${idx}">Kopiuj prompt</button>
+          </div>
+        </div>
+      `).join('');
+
+      promptGrid.querySelectorAll('button[data-prompt-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = PROMPTS[tabKey][Number(btn.dataset.promptIdx)];
+          copyText(item.text, btn);
+        });
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderPrompts(btn.dataset.tab);
+      });
+    });
+
+    // Theme toggle
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      themeBtn.textContent = theme === 'dark' ? 'Tryb jasny' : 'Tryb ciemny';
+      try { localStorage.setItem('oalai_theme', theme); } catch (_) {}
+    }
+    themeBtn.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    });
+    try {
+      const saved = localStorage.getItem('oalai_theme');
+      if (saved === 'dark') applyTheme('dark');
+    } catch (_) {}
+
+    ramEl.addEventListener('change', renderAll);
+    vramEl.addEventListener('change', renderAll);
+    goalEl.addEventListener('change', renderAll);
+    onlyCompEl.addEventListener('change', renderAll);
+
+    renderAll();
+    renderPrompts('studenci');
+  </script>
+</body>
+</html>
