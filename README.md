@@ -1,4 +1,5 @@
 # Otwarta Akademia Lokalnego AI
+[![Tests](https://github.com/dominikdryp/otwarta-akademia-lokalnego-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/dominikdryp/otwarta-akademia-lokalnego-ai/actions/workflows/tests.yml)
 
 Zbieram tu proste narzędzia, notatki i szablony dla osób nietechnicznych (głównie studentów innych kierunków i małych organizacji), które chcą odpalić darmowy model AI lokalnie na swoim komputerze. Bez abonamentów, bez wysyłania prywatnych notatek czy dokumentów do chmury i bez pisania kodu.
 
