@@ -1,36 +1,25 @@
 # Otwarta Akademia Lokalnego AI
+
 [![Tests](https://github.com/dominikdryp/otwarta-akademia-lokalnego-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/dominikdryp/otwarta-akademia-lokalnego-ai/actions/workflows/tests.yml)
 
 Zbieram tu proste narzędzia, notatki i szablony dla osób nietechnicznych (głównie studentów innych kierunków i małych organizacji), które chcą odpalić darmowy model AI lokalnie na swoim komputerze. Bez abonamentów, bez wysyłania prywatnych notatek czy dokumentów do chmury i bez pisania kodu.
 
 Pomysł wziął się z tego, że na praktykach w urzędzie i zakładzie karnym widziałem, jak pilnuje się prywatności danych, a na studiach (Sztuczna Inteligencja na PP) znajomi z innych kierunków często pytają, czy da się korzystać z AI za darmo i offline.
 
+## Najprostszy start (w przeglądarce, bez instalacji)
+
+Nie musisz instalować Pythona ani niczego uruchamiać w terminalu. Otwórz gotowy kalkulator i bibliotekę promptów prosto w przeglądarce:
+
+**https://dominikdryp.github.io/otwarta-akademia-lokalnego-ai/**
+
+Na stronie działa przycisk **„Wykryj mój sprzęt”**, który odczytuje model karty graficznej (WebGL) i wątki CPU prosto w przeglądarce oraz od razu podpowiada darmowy model GGUF.
+
 ## Co jest w repo na ten moment
 
-- `check_hardware.py` - prosty skrypt w Pythonie (bez zewnętrznych bibliotek, sama biblioteka standardowa), który sprawdza RAM, liczbę rdzeni CPU i VRAM (jeśli jest NVIDIA) i podpowiada, jaki model GGUF pójdzie płynnie.
-- `tests/test_check_hardware.py` - testy jednostkowe (`unittest`) dla 4 klas sprzętu.
+- `index.html` - strona z kalkulatorem doboru modelu, automatycznym wykrywaniem sprzętu w przeglądarce, tabelą modeli i gotowymi promptami (działa na GitHub Pages).
 - `szablony/` - krótkie, sprawdzone prompty pod mniejsze modele (3B-11B) dla studentów i NGO.
-- `index.html` - prosta strona z kalkulatorem doboru modelu (działa od razu w przeglądarce / na GitHub Pages).
-
-## Jak uruchomić `check_hardware.py`
-
-Wymaga tylko Pythona 3.10+ (nie trzeba instalować nic przez `pip`):
-
-```bash
-python check_hardware.py
-```
-
-Można też zasymulować inny komputer, np. zwykły laptop z 16 GB RAM bez dedykowanej karty:
-
-```bash
-python check_hardware.py --ram 16 --vram 0
-```
-
-Testy:
-
-```bash
-python -m unittest discover -s tests -v
-```
+- `check_hardware.py` - opcjonalny skrypt CLI w czystym Pythonie (bez `pip`), który dokładnie odczytuje RAM i VRAM bezpośrednio z systemu.
+- `tests/test_check_hardware.py` - testy jednostkowe (`unittest`) uruchamiane automatycznie w GitHub Actions.
 
 ## Szybka ściągawka: jaki model na jaki laptop?
 
@@ -46,6 +35,26 @@ python -m unittest discover -s tests -v
 1. Zainstaluj darmowe **LM Studio** (https://lmstudio.ai/) albo **Jan** (https://jan.ai/).
 2. Wyszukaj model z tabelki wyżej (z dopiskiem `Q4_K_M`) i pobierz go.
 3. Załaduj model w czacie, wyłącz Wi-Fi i sprawdź, że odpowiada całkowicie offline.
+
+## Dokładniejszy odczyt w terminalu (`check_hardware.py`, opcjonalnie)
+
+Przeglądarki ze względów prywatności obcinają informację o pamięci RAM maksymalnie do 8 GB i nie podają dokładnego VRAM karty graficznej. Jeśli chcesz dokładny odczyt z systemu (Windows / Linux / macOS), możesz uruchomić skrypt w Pythonie 3.10+ (bez zewnętrznych bibliotek):
+
+```bash
+python check_hardware.py
+```
+
+Symulacja innego komputera (np. 16 GB RAM bez dedykowanej karty):
+
+```bash
+python check_hardware.py --ram 16 --vram 0
+```
+
+Testy jednostkowe:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ## Co planuję dodać dalej
 

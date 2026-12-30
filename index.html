@@ -175,6 +175,35 @@
       font-size: 0.88rem;
       margin: 4px 0 0;
     }
+    .detect-btn {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .detect-btn:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+    .detect-info {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 0.86rem;
+    }
+    .detect-info strong { color: var(--text); }
+    .detect-note {
+      margin: 6px 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
 
     /* Controls */
     .controls {
@@ -456,9 +485,12 @@
       <div class="sec-head">
         <div>
           <h2>1. Dobierz model AI do swojego komputera</h2>
-          <p class="sec-sub">Wybierz pamięć RAM, kartę graficzną i główne zastosowanie — narzędzie dopasuje model i komendę uruchomienia.</p>
+          <p class="sec-sub">Kliknij wykrywanie sprzętu w przeglądarce albo wybierz pamięć RAM, kartę graficzną i zastosowanie ręcznie.</p>
         </div>
+        <button id="detectHwBtn" class="detect-btn" type="button">Wykryj mój sprzęt</button>
       </div>
+
+      <div id="detectInfo" class="detect-info" hidden></div>
 
       <div class="controls">
         <div>
@@ -694,6 +726,77 @@
     const onlyCompEl = document.getElementById('onlyCompatible');
     const promptGrid = document.getElementById('promptGrid');
     const themeBtn = document.getElementById('themeToggle');
+    const detectBtn = document.getElementById('detectHwBtn');
+    const detectInfo = document.getElementById('detectInfo');
+
+    function getWebGLRenderer() {
+      try {
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        if (!gl) return null;
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        if (!raw) return null;
+        const angleMatch = raw.match(/ANGLE\s*\([^,]+,\s*([^,()]+)/i);
+        return angleMatch ? angleMatch[1].trim() : raw.trim();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function guessVramGb(gpuName) {
+      if (!gpuName) return null;
+      const g = gpuName.toLowerCase();
+      if (/rtx\s*(4090|4080|5090|5080|5070\s*ti|3090)|rx\s*(7900|7800|6950|6900|6800)/i.test(g)) return 16;
+      if (/rtx\s*(4070\s*ti|4070\s*super|4070(?!\s*laptop)|3080\s*ti|3060(?!\s*(ti|laptop)))|rx\s*(7700|6750|6700)/i.test(g)) return 12;
+      if (/rtx\s*(4070\s*laptop|4060|3070|3060\s*ti|2080|2070|2060\s*super)|rx\s*(7600|6650|6600)/i.test(g)) return 8;
+      if (/rtx\s*(2050|3050)|gtx\s*(1650|1050\s*ti|1660)/i.test(g)) return 4;
+      if (/intel|uhd|iris|radeon\s*\(tm\)\s*graphics|vega|apple\s*m|swiftshader|llvmpipe/i.test(g)) return 0;
+      return null;
+    }
+
+    function detectHardwareInBrowser() {
+      const cpuCores = navigator.hardwareConcurrency || null;
+      const devMem = typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null;
+      const gpuName = getWebGLRenderer();
+      const guessedVram = guessVramGb(gpuName);
+
+      if (devMem !== null && devMem < 8) {
+        ramEl.value = '8';
+      }
+      if (guessedVram !== null) {
+        vramEl.value = String(guessedVram);
+      }
+
+      const parts = [];
+      parts.push(`GPU (WebGL): ${gpuName || 'nie udało się odczytać'}`);
+      if (cpuCores) parts.push(`Wątki CPU: ${cpuCores}`);
+      if (devMem !== null) parts.push(`RAM z przeglądarki: ${devMem} GB${devMem >= 8 ? ' (limit przeglądarki: maks. 8 GB)' : ''}`);
+
+      let vramSummary = 'Nie rozpoznano dokładnego VRAM po nazwie karty, wybierz go ręcznie poniżej.';
+      if (guessedVram === 0) {
+        vramSummary = 'Wykryto grafikę zintegrowaną (ustawiono tryb CPU).';
+      } else if (guessedVram !== null) {
+        vramSummary = `Dopasowano szacowany VRAM na podstawie nazwy karty: ${guessedVram} GB.`;
+      }
+
+      detectInfo.textContent = '';
+      const line1 = document.createElement('div');
+      const strong = document.createElement('strong');
+      strong.textContent = 'Wykryto w przeglądarce: ';
+      line1.appendChild(strong);
+      line1.appendChild(document.createTextNode(parts.join(' • ')));
+
+      const line2 = document.createElement('p');
+      line2.className = 'detect-note';
+      line2.textContent = `${vramSummary} Ze względów prywatności przeglądarki obcinają odczyt RAM do 8 GB i nie podają dokładnego VRAM, więc sprawdź wartość RAM powyżej (do pełnego odczytu służy skrypt check_hardware.py).`;
+
+      detectInfo.appendChild(line1);
+      detectInfo.appendChild(line2);
+      detectInfo.hidden = false;
+
+      renderAll();
+    }
 
     function isCompatible(model, ram, vram) {
       if (model.minVram > 0) {
@@ -854,6 +957,7 @@
     vramEl.addEventListener('change', renderAll);
     goalEl.addEventListener('change', renderAll);
     onlyCompEl.addEventListener('change', renderAll);
+    detectBtn.addEventListener('click', detectHardwareInBrowser);
 
     renderAll();
     renderPrompts('studenci');
