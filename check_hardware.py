@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import json
 import os
 import platform
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,72 @@ def detect_nvidia_vram_gb() -> tuple[str | None, float]:
         return None, 0.0
 
 
+def is_integrated_gpu(name: str) -> bool:
+    """Rozpoznaje popularne zintegrowane układy GPU, nie myląc ich z dedykowanymi kartami AMD RX."""
+    low = name.lower()
+    if "rx " in low:
+        return False
+    return any(
+        k in low
+        for k in (
+            "intel",
+            "uhd",
+            "iris",
+            "basic display",
+            "radeon(tm) graphics",
+            "radeon graphics",
+            "vega",
+        )
+    )
+
+
+def detect_windows_gpu_fallback() -> tuple[str | None, float]:
+    """Awaryjny odczyt karty graficznej na Windows przez CIM (gdy brak nvidia-smi)."""
+    if platform.system() != "Windows" or not shutil.which("powershell"):
+        return None, 0.0
+    cmd = (
+        "Get-CimInstance Win32_VideoController | "
+        "Select-Object Name, AdapterRAM | ConvertTo-Json -Compress"
+    )
+    try:
+        out = subprocess.check_output(
+            ["powershell", "-NoProfile", "-Command", cmd],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=6,
+        ).strip()
+        if not out:
+            return None, 0.0
+        raw = json.loads(out)
+        items = raw if isinstance(raw, list) else [raw]
+        best_name: str | None = None
+        best_vram = 0.0
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("Name") or "").strip()
+            adapter_ram = item.get("AdapterRAM")
+            if not name:
+                continue
+            vram = round(int(adapter_ram) / (1024 ** 3), 1) if isinstance(adapter_ram, (int, float)) and adapter_ram > 0 else 0.0
+            if is_integrated_gpu(name):
+                vram = 0.0
+            if best_name is None or vram > best_vram:
+                best_name = name
+                best_vram = vram
+        return best_name, best_vram
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None, 0.0
+
+
+def detect_gpu() -> tuple[str | None, float]:
+    """Wykrywa nazwę GPU i ilość dedykowanego VRAM w GB."""
+    name, vram = detect_nvidia_vram_gb()
+    if name is not None:
+        return name, vram
+    return detect_windows_gpu_fallback()
+
+
 def recommend_model(ram_gb: float, vram_gb: float) -> Recommendation:
     """Klasyfikuje sprzęt i zwraca rekomendację otwartych modeli AI offline."""
     if vram_gb >= 11.5:
@@ -92,12 +159,12 @@ def recommend_model(ram_gb: float, vram_gb: float) -> Recommendation:
             tier="gpu_high",
             title="Stacja z mocnym GPU (12+ GB VRAM)",
             models=(
-                "Bielik-11B-v2.3-Instruct (GGUF Q6_K / Q8_0)",
-                "Qwen2.5-14B-Instruct (GGUF Q4_K_M)",
+                "Bielik-11B-v3.2-Instruct (GGUF Q6_K / Q8_0)",
+                "Qwen3-14B (GGUF Q4_K_M)",
             ),
             quantization="Q6_K lub Q8_0 (dla 11B) / Q4_K_M (dla 14B)",
-            use_cases="Zaawansowana analiza długich dokumentów PDF (lokalny RAG), świetna polszczyzna, wysoka szybkość odpowiedzi.",
-            tip="W LM Studio włącz pełny GPU Offload, aby wszystkie warstwy modelu działały w pamięci karty graficznej.",
+            use_cases="Zaawansowana analiza długich dokumentów PDF (lokalny RAG), świetna polszczyzna i wysoka szybkość generowania.",
+            tip="Włącz pełny GPU Offload, aby wszystkie warstwy modelu działały bezpośrednio w pamięci VRAM.",
         )
 
     if vram_gb >= 7.5:
@@ -105,43 +172,83 @@ def recommend_model(ram_gb: float, vram_gb: float) -> Recommendation:
             tier="gpu_mid",
             title="Komputer z dedykowanym GPU (8 GB VRAM)",
             models=(
-                "Bielik-11B-v2.3-Instruct (GGUF Q4_K_M)",
-                "Qwen2.5-7B-Instruct (GGUF Q5_K_M)",
+                "Bielik-11B-v3.2-Instruct (GGUF Q4_K_M)",
+                "Qwen3.5-9B (GGUF Q4_K_M)",
             ),
             quantization="Q4_K_M",
-            use_cases="Płynna praca po polsku, streszczanie skryptów i lokalny RAG na notatkach studenckich oraz dokumentach NGO.",
-            tip="Dla modelu 11B ustaw kontekst na 4096–8192 tokenów, aby model zmieścił się w pamięci VRAM bez spowolnień.",
+            use_cases="Płynna praca po polsku, kodowanie, streszczanie skryptów i lokalny RAG na notatkach oraz dokumentach NGO.",
+            tip="Dla modelu 11B ustaw kontekst na 4096-8192 tokenów i kwantyzację KV cache (Q8_0), aby całość zmieściła się w VRAM.",
+        )
+
+    if vram_gb >= 3.5:
+        return Recommendation(
+            tier="gpu_entry",
+            title="Laptop z podstawowym GPU (4 GB VRAM)",
+            models=(
+                "Bielik-4.5B-v3.0-Instruct (GGUF Q4_K_M)",
+                "Qwen3.5-4B (GGUF Q4_K_M)",
+                "Gemma-4-E2B-it (GGUF Q4_K_M)",
+            ),
+            quantization="Q4_K_M (z 8-bitowym KV cache)",
+            use_cases="Szybka praca z polskimi notatkami (24-50 tokenów/s na GPU), streszczenia wykładów, ekstrakcja JSON i nauka kodu.",
+            tip="W KoboldCpp użyj --autofit --autofitpadding 256 --quantkv q8_0 (a w LM Studio włącz Q8 KV Cache), aby zmieścić większość lub 100% warstw w 4 GB VRAM.",
         )
 
     if ram_gb >= 14.0:
         return Recommendation(
             tier="standard",
-            title="Standardowy laptop (16 GB RAM, bez dedykowanego GPU)",
+            title="Standardowy laptop (16 GB RAM, tryb CPU)",
             models=(
+                "Gemma-4-E2B-it (GGUF Q4_K_M)",
                 "Bielik-4.5B-v3.0-Instruct (GGUF Q4_K_M)",
-                "Qwen2.5-7B-Instruct (GGUF Q4_K_M)",
             ),
             quantization="Q4_K_M",
-            use_cases="Naturalna polszczyzna, tworzenie fiszek, streszczenia wykładów i redagowanie pism całkowicie offline.",
-            tip="Przed uruchomieniem modelu zamknij zbędne karty w przeglądarce, aby zostawić ok. 8–10 GB wolnego RAM-u.",
+            use_cases="Naturalna polszczyzna, tworzenie fiszek, streszczenia wykładów i redagowanie pism całkowicie offline bez dedykowanej karty.",
+            tip="Gemma-4-E2B-it osiąga na samym CPU ponad 13 tokenów/s, a Bielik-4.5B daje najlepszą polszczyznę. Zamknij ciężkie karty przeglądarki przed pracą.",
         )
 
     return Recommendation(
         tier="minimal",
         title="Lekki laptop (8 GB RAM, praca na CPU)",
         models=(
-            "Qwen2.5-3B-Instruct (GGUF Q4_K_M)",
+            "Gemma-4-E2B-it (GGUF Q4_K_M)",
             "Llama-3.2-3B-Instruct (GGUF Q4_K_M)",
         ),
         quantization="Q4_K_M",
-        use_cases="Szybkie streszczenia krótszych tekstów, poprawa stylu, proste pytania do notatek offline.",
-        tip="Wybieraj wyłącznie modele 3B w kwantyzacji Q4_K_M (zajmują ok. 2 GB pamięci i działają płynnie nawet na starszym laptopie).",
+        use_cases="Szybkie streszczenia krótszych tekstów, fiszki, proste pytania do notatek offline.",
+        tip="Wybieraj lekkie modele 2B-3B w kwantyzacji Q4_K_M (zajmują ok. 2-3 GB na dysku i działają stabilnie na starszym laptopie).",
     )
+
+
+def build_report_data(
+    ram_gb: float,
+    vram_gb: float,
+    cpu_cores: int,
+    gpu_name: str | None,
+) -> dict[str, object]:
+    rec = recommend_model(ram_gb, vram_gb)
+    return {
+        "system": f"{platform.system()} {platform.release()}",
+        "cpu_cores": cpu_cores,
+        "ram_gb": ram_gb,
+        "vram_gb": vram_gb,
+        "gpu_name": gpu_name,
+        "recommendation": {
+            **asdict(rec),
+            "models": list(rec.models),
+        },
+    }
 
 
 def format_report(ram_gb: float, vram_gb: float, cpu_cores: int, gpu_name: str | None) -> str:
     rec = recommend_model(ram_gb, vram_gb)
-    gpu_desc = f"{gpu_name} ({vram_gb} GB VRAM)" if gpu_name else (f"Symulowane GPU ({vram_gb} GB VRAM)" if vram_gb > 0 else "Brak wykrytego GPU NVIDIA (tryb CPU)")
+    if gpu_name:
+        gpu_desc = f"{gpu_name} ({vram_gb} GB VRAM)" if vram_gb > 0 else f"{gpu_name} (zintegrowana / tryb CPU)"
+    elif vram_gb > 0:
+        gpu_desc = f"Symulowane GPU ({vram_gb} GB VRAM)"
+    else:
+        gpu_desc = "Brak wykrytego dedykowanego GPU (tryb CPU)"
+
     lines = [
         "=== Otwarta Akademia Lokalnego AI – Dobór modelu do sprzętu ===",
         f"System:      {platform.system()} {platform.release()}",
@@ -168,16 +275,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--ram", type=float, default=None, help="Ręcznie podana pamięć RAM w GB (tryb symulacji).")
     parser.add_argument("--vram", type=float, default=None, help="Ręcznie podana pamięć VRAM GPU w GB (tryb symulacji).")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Wypisz wynik jako obiekt JSON.")
     args = parser.parse_args(argv)
 
     ram_gb = args.ram if args.ram is not None else detect_ram_gb()
     if args.vram is not None:
         gpu_name, vram_gb = None, args.vram
     else:
-        gpu_name, vram_gb = detect_nvidia_vram_gb()
+        gpu_name, vram_gb = detect_gpu()
 
     cpu_cores = os.cpu_count() or 1
-    print(format_report(ram_gb, vram_gb, cpu_cores, gpu_name))
+    if args.as_json:
+        data = build_report_data(ram_gb, vram_gb, cpu_cores, gpu_name)
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+    else:
+        print(format_report(ram_gb, vram_gb, cpu_cores, gpu_name))
     return 0
 
 
